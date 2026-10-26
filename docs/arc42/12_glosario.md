@@ -30,6 +30,9 @@ Este glosario incluye los términos esenciales utilizados en la documentación a
 - **CartflowException**: excepción base de negocio que transporta un `HttpStatus`.  
   [Ver más](08_conceptos_transversales.md)
 
+- **common**: paquete transversal que agrupa configuraciones, excepciones globales, seguridad (JWT) y servicios compartidos (EmailService, RateLimiterService).
+  [Ver más](05_vista_de_componentes.md)
+
 - **DDL / `ddl-auto`**: generación automática del esquema por Hibernate (`update` en CartFlow).  
   [Ver más](02_restricciones.md)
 
@@ -65,6 +68,12 @@ Este glosario incluye los términos esenciales utilizados en la documentación a
 
 - **product**: tabla del catálogo, con `is_active`, `stock` y auditoría (`created_by`/`updated_by`).  
   [Ver más](05_vista_de_componentes.md)
+
+- **Rate Limiting**: técnica de control de tráfico implementada con Redis para limitar la cantidad de peticiones por usuario/IP en un tiempo determinado.
+  [Ver más](08_conceptos_transversales.md)
+
+- **Redis**: almacén de datos en memoria (In-Memory Data Store) utilizado para gestionar los contadores de Rate Limiting y estados efímeros de forma rápida.
+  [Ver más](03_contexto_y_alcance.md)
 
 - **SMTP**: protocolo usado para enviar correos transaccionales a través del Email Service.  
   [Ver más](03_contexto_y_alcance.md)

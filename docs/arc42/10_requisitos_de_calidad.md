@@ -14,14 +14,14 @@ Esta sección detalla los objetivos de calidad de CartFlow API. Están expresado
    - *Métrica*: `[Métrica pendiente de definir]` (p. ej., número de pedidos con stock inconsistente).
 4. **Usabilidad / Experiencia**: ofrecer respuestas claras ante errores y permitir la exploración del catálogo sin fricción.
    - *Métrica*: `[Métrica pendiente de definir]`.
-5. **Disponibilidad / Confiabilidad**: mantener la API operativa durante las operaciones de compra.
+5. **Disponibilidad / Confiabilidad**: mantener la API operativa durante las operaciones de compra y resistir ataques de saturación.
    - *Métrica*: `[Métrica pendiente de definir]` (p. ej., uptime, presupuesto de error).
 
 ## Escenarios de Calidad
 
-### Escenario 1: Acceso a Recurso Protegido
-- **Desencadenante**: una petición sin token válido (o con rol insuficiente) intenta acceder a una ruta protegida.
-- **Resultado Esperado**: el sistema responde `401` (sin token) o `403` (rol incorrecto) y deniega el acceso.
+### Escenario 1: Acceso a Recurso Protegido y Rate Limiting
+- **Desencadenante**: una petición sin token válido (o con rol insuficiente) intenta acceder a una ruta protegida, o un atacante intenta fuerza bruta.
+- **Resultado Esperado**: el sistema responde `401` (sin token), `403` (rol incorrecto) o `429` (límite excedido) y deniega el acceso.
 - **Métrica**: `[Métrica pendiente de definir]` — criterio funcional verificable según HU-009 y Épica 2.
 
 ### Escenario 2: Consistencia de Stock en la Compra
@@ -78,11 +78,13 @@ graph LR
     Escenario4["Checkout<br><i>Relacionado: Disponibilidad</i>"]
 
     Common["common (Security, Errors)"]
+    Redis["Redis (Rate Limiting)"]
     Auth["Módulo de Auth"]
     Cart["Módulo de Carrito"]
     Orders["Módulo de Pedidos y Pagos"]
 
     Escenario1 --> Common
+    Escenario1 --> Redis
     Escenario1 --> Auth
     Escenario2 --> Cart
     Escenario2 --> Orders

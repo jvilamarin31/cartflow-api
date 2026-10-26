@@ -14,7 +14,7 @@ CartFlow API es el backend de una tienda en línea. Expone una API REST que cubr
 | Sistema (Backend) | Procesos internos | Recibir webhooks de Stripe, crear pedidos, actualizar stock y vaciar el carrito |
 | Stripe | Pasarela de pago externa | Procesar pagos y notificar el resultado vía webhook |
 | Servicio de Email | Sistema externo (Mailtrap/Gmail SMTP) | Enviar correos transaccionales de verificación de cuenta |
-| Equipo de desarrollo | Mantenedores | Convenciones claras, código mantenible y trazabilidad de las decisiones |
+| Desarrollador / Autor | Creador y mantenedor del proyecto | Demostrar habilidades técnicas avanzadas (Java, Spring Boot, Redis), mantener un código limpio y una arquitectura documentada que sirva como portafolio profesional. |
 
 ## Principales Objetivos de Calidad
 
@@ -27,10 +27,10 @@ Estos objetivos guían las decisiones de diseño detalladas en las secciones sig
 
 ## Alcance Funcional (Épicas)
 
-| Épica | Descripción | Estado |
-|-------|-------------|--------|
-| Épica 1: Autenticación y Gestión de Usuarios | Registro, login, perfil, verificación y reenvío de correo (HU-001..003, HU-017..018) | 🔜 Planificado (registro parcialmente ✅) |
-| Épica 2: Gestión de Productos | CRUD de productos, catálogo público y detalle (HU-004..008, HU-019) | 🔜 Planificado |
-| Épica 3: Gestión del Carrito de Compras | Agregar, actualizar, eliminar ítems y ver total (HU-009..012) | 🔜 Planificado |
-| Épica 4: Procesamiento de Pagos con Stripe | Iniciar pago, webhook, errores, historial de pedidos y correo de confirmación (HU-013..016, HU-020) | 🔜 Planificado |
-| Épica 5: Gestión de Tickets de Soporte | Creación, listado, conversación cliente/admin, asignación y estados de tickets (HU-021..026) | 🔜 Planificado |
+| Épica | Descripción |
+|-------|-------------|
+| Épica 1: Autenticación y Gestión de Usuarios | Registro, login, perfil, verificación y reenvío de correo (HU-001..003, HU-017..018) |
+| Épica 2: Gestión de Productos | CRUD de productos, catálogo público y detalle (HU-004..008, HU-019) |
+| Épica 3: Gestión del Carrito de Compras | Agregar, actualizar, eliminar ítems y ver total (HU-009..012) |
+| Épica 4: Procesamiento de Pagos con Stripe | Iniciar pago, webhook, errores, historial de pedidos y correo de confirmación (HU-013..016, HU-020) |
+| Épica 5: Gestión de Tickets de Soporte | Creación, listado, conversación cliente/admin, asignación y estados de tickets (HU-021..026) |

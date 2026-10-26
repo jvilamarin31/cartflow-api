@@ -12,12 +12,6 @@ A través de este documento se busca:
 
 - Documentar de forma estructurada la arquitectura real y planificada de CartFlow API.
 - Servir como referencia para el equipo de desarrollo y para la incorporación de nuevos colaboradores.
-- Distinguir claramente entre lo que ya está implementado y lo que está definido pero aún no se ha construido.
-
-> **Convención de estado:** cada bloque de esta documentación se marca como:
-> - **✅ Implementado**: ya existe en el código del backend.
-> - **🔜 Planificado**: definido en los C4 o en las épicas/HU (`docs/epicas-y-hu.md`), pendiente de implementación.
-> - **⚠️ Pendiente por definir**: todavía no hay una decisión tomada; se deja constancia de qué falta documentar.
 
 ## Contenidos
 

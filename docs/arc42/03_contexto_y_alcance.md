@@ -26,12 +26,13 @@ Vista detallada de los actores y sistemas externos que rodean a CartFlow API. La
 
 ## Contexto Técnico
 
-Los canales, protocolos y formatos de comunicación entre CartFlow API y sus contrapartes externas son:
+Los canales, protocolos y formatos de comunicación entre CartFlow API y sus contrapartes técnicas (internas y externas) son:
 
 | Contraparte | Canal | Protocolo / Formato | Autenticación |
 | :--- | :--- | :--- | :--- |
 | **Visitante, Cliente, Admin** | HTTP(S) | JSON REST | JWT (`Authorization: Bearer <token>`) en endpoints protegidos |
 | **MariaDB** | JDBC | SQL | Usuario/contraseña configurados en `application.properties` |
+| **Redis** | TCP | RESP (REdis Serialization Protocol) | Sin autenticación (solo red local) / Password en producción |
 | **Stripe** | HTTPS | REST JSON | API Key secreta en variables de entorno |
 | **Email Service** | SMTP | SMTP sobre TLS | Usuario/contraseña (Mailtrap en desarrollo, Gmail App Password en producción) |
 
@@ -39,12 +40,13 @@ Los canales, protocolos y formatos de comunicación entre CartFlow API y sus con
 
 - **API HTTP/JSON**: los actores consumen la API REST sobre HTTP(S). La autenticación viaja como `Authorization: Bearer <JWT>`. Los endpoints públicos (catálogo, detalle de producto) no requieren autenticación.
 - **Persistencia JDBC**: la API lee y escribe en MariaDB a través del driver JDBC vía Spring Data JPA.
+- **Almacenamiento en memoria (Redis)**: la API se conecta a Redis para gestionar estados efímeros (principalmente Rate Limiting de peticiones) mediante comandos atómicos. Los datos expiran automáticamente (TTL).
 - **Pasarela de pago HTTPS**: la API crea sesiones de pago con Stripe (`POST /v1/checkout/sessions`) y recibe webhooks de confirmación (`POST /api/payments/webhook`) por HTTPS.
 - **SMTP**: la API envía correos transaccionales (verificación de cuenta, reenvío de verificación) al servicio de email mediante SMTP sobre TLS.
 
 ## Motivación
 
-Comprender el contexto de negocio y técnico asegura que todas las dependencias externas estén gestionadas y que las interacciones de CartFlow API con otros sistemas sean claras. La documentación adecuada de estas interfaces es crítica para evitar malentendidos en la integración con Stripe y con el servicio de correo.
+Comprender el contexto de negocio y técnico asegura que todas las dependencias externas estén gestionadas y que las interacciones de CartFlow API con otros sistemas sean claras. La documentación adecuada de estas interfaces es crítica para evitar malentendidos en la integración con Stripe, el servicio de correo y el manejo de estados en Redis.
 
 ---
 

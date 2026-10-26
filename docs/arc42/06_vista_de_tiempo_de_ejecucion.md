@@ -1,16 +1,11 @@
 # 6. Vista de Tiempo de Ejecución
 
 ## Descripción General
-
-La Vista de Tiempo de Ejecución describe el comportamiento dinámico y las interacciones entre los bloques de construcción de CartFlow API durante escenarios clave. Los escenarios siguientes están definidos en las historias de usuario ([`epicas-y-hu.md`](../epicas-y-hu.md)); los que aún no están implementados se marcan como **🔜 Planificado (diseño propuesto)** y sirven como especificación de referencia.
-
+La Vista de Tiempo de Ejecución describe el comportamiento dinámico y las interacciones entre los bloques de construcción de CartFlow API durante escenarios clave. Los escenarios siguientes están definidos en las historias de usuario ([`epicas-y-hu.md`](../epicas-y-hu.md)).
 ## Escenario 1: Registro y Verificación de Cuenta (HU-001, HU-017)
-
-- **Estado**: ✅ Registro implementado (sin envío de correo) · 🔜 Verificación planificada.
 - **Desencadenante**: un usuario no registrado envía sus datos de registro.
 - **Secuencia**: el backend valida los datos, verifica que el email no exista, crea la cuenta **inactiva**, genera un token de verificación con expiración de 8 horas, envía el correo y responde `201`. Al hacer clic en el enlace, la cuenta se activa y el token se invalida (uso único).
 - **Gestión de Errores**: email ya registrado → `409`; email inválido o contraseña < 8 caracteres → `400`.
-
 ```mermaid
 sequenceDiagram
     participant Usuario as Usuario no registrado
@@ -19,7 +14,6 @@ sequenceDiagram
     participant UserRepo as IUserRepository
     participant Email as Email Service (SMTP)
     participant DB as MariaDB
-
     Usuario ->> API: POST /api/auth/register (email, password, name)
     API ->> AuthService: register(request)
     AuthService ->> UserRepo: findByEmail(email)
@@ -34,9 +28,9 @@ sequenceDiagram
         UserRepo ->> DB: INSERT user
         AuthService ->> Email: enviar correo de verificación (token 8h)
         Email -->> Usuario: Correo con enlace de verificación
-        AuthService -->> API: RegisterResponse (id, email, role, token)
+        AuthService -->> API: RegisterResponse (id, email, role)
         API -->> Usuario: 201 Created
-        Usuario ->> API: GET /api/auth/verify?token=...
+        Usuario ->> API: POST /api/auth/verify?token=...
         API ->> UserRepo: activar cuenta e invalidar token
         API -->> Usuario: 200 OK
     end
@@ -44,33 +38,42 @@ sequenceDiagram
 
 ## Escenario 2: Inicio de Sesión y Acceso a Endpoint Protegido (HU-002, HU-003)
 
-- **Estado**: 🔜 Planificado (diseño propuesto).
 - **Desencadenante**: un usuario verificado envía sus credenciales.
-- **Secuencia**: el backend valida las credenciales y que el correo esté verificado, y devuelve un JWT con expiración de 1 hora. En peticiones posteriores, `JwtAuthenticationFilter` valida el token y establece la autenticación.
-- **Gestión de Errores**: correo no verificado → `403`; credenciales incorrectas → `401`; token expirado o ausente → `401`.
+- **Secuencia**: el backend primero consulta en Redis si la IP/Usuario ha excedido el límite de intentos. Si está permitido, valida las credenciales y que el correo esté verificado, devolviendo un JWT. En peticiones posteriores, `JwtAuthenticationFilter` valida el token.
+- **Gestión de Errores**: límite excedido → `429`; correo no verificado → `403`; credenciales incorrectas → `401`; token expirado o ausente → `401`.
 
 ```mermaid
 sequenceDiagram
     participant Cliente as Cliente
     participant API as API REST (Auth)
+    participant RateLimiter as RateLimiterService
+    participant Redis as Redis (In-Memory)
     participant AuthService as AuthService
     participant UserRepo as IUserRepository
     participant Jwt as JwtService
     participant Filter as JwtAuthenticationFilter
 
     Cliente ->> API: POST /api/auth/login (email, password)
-    API ->> AuthService: login(email, password)
-    AuthService ->> UserRepo: findByEmail(email)
-    UserRepo -->> AuthService: UserEntity
-    alt Credenciales correctas y correo verificado
-        AuthService ->> Jwt: getToken(user)
-        Jwt -->> AuthService: JWT (exp 1h)
-        AuthService -->> API: token
-        API -->> Cliente: 200 OK (token)
-    else Correo no verificado
-        API -->> Cliente: 403 Forbidden
-    else Credenciales incorrectas
-        API -->> Cliente: 401 Unauthorized
+    API ->> RateLimiter: isAllowed(email/ip)?
+    RateLimiter ->> Redis: INCR & EXPIRE key
+    Redis -->> RateLimiter: contador actual
+    alt Límite excedido
+        RateLimiter -->> API: TooManyRequestsException
+        API -->> Cliente: 429 Too Many Requests
+    else Permitido
+        API ->> AuthService: login(email, password)
+        AuthService ->> UserRepo: findByEmail(email)
+        UserRepo -->> AuthService: UserEntity
+        alt Credenciales correctas y correo verificado
+            AuthService ->> Jwt: getToken(user)
+            Jwt -->> AuthService: JWT (exp 1h)
+            AuthService -->> API: token
+            API -->> Cliente: 200 OK (token)
+        else Correo no verificado
+            API -->> Cliente: 403 Forbidden
+        else Credenciales incorrectas
+            API -->> Cliente: 401 Unauthorized
+        end
     end
 
     Cliente ->> API: GET /api/user/profile (Authorization: Bearer JWT)
@@ -86,7 +89,6 @@ sequenceDiagram
 
 ## Escenario 3: Gestión del Carrito con Validación de Stock (HU-009, HU-010, HU-012)
 
-- **Estado**: 🔜 Planificado (diseño propuesto).
 - **Desencadenante**: un cliente autenticado agrega un producto a su carrito.
 - **Secuencia**: el backend identifica al usuario por el JWT, recupera o crea su carrito activo, valida el stock disponible y guarda el `cart_item`; si el producto ya estaba, actualiza la cantidad. Al consultar el carrito, calcula el total.
 - **Gestión de Errores**: usuario no autenticado → `401`; stock insuficiente o cantidad > stock → `400`.
@@ -124,7 +126,6 @@ sequenceDiagram
 
 ## Escenario 4: Checkout en Stripe y Webhook de Pago (HU-013, HU-014, HU-015)
 
-- **Estado**: 🔜 Planificado (diseño propuesto).
 - **Desencadenante**: el cliente inicia el pago de su carrito.
 - **Secuencia**: si el carrito no está vacío, el backend crea una sesión de pago en Stripe y devuelve la URL. Cuando Stripe confirma el pago por webhook, el sistema crea el pedido (`order` y `order_item`), descuenta el stock y vacía el carrito.
 - **Gestión de Errores**: carrito vacío → `400`; pago fallido o cancelado → pedido en estado `FAILED`/`CANCELLED` y carrito intacto.
@@ -161,6 +162,48 @@ sequenceDiagram
         Stripe -->> API: webhook de fallo/cancelación
         API ->> OrderRepo: order.status = FAILED / CANCELLED
         Note over CartRepo: El carrito permanece intacto
+    end
+```
+
+## Escenario 5: Reenvío de Correo de Verificación con Rate Limiting (HU-018)
+
+- **Desencadenante**: un usuario no verificado solicita un nuevo enlace de verificación. 
+- **Secuencia**: el backend valida en Redis que no se haya excedido el límite de reenvíos por hora. Si está permitido, invalida el token anterior, genera uno nuevo con expiración de 8 horas, envía el correo y responde `200`.
+- **Gestión de Errores**: límite de reenvíos excedido → `429`; cuenta ya verificada → `400`; email no existe → `404`.
+
+```mermaid
+sequenceDiagram
+    participant Usuario as Usuario no verificado
+    participant API as API REST (Auth)
+    participant RateLimiter as RateLimiterService
+    participant Redis as Redis (In-Memory)
+    participant AuthService as AuthService
+    participant UserRepo as IUserRepository
+    participant Email as Email Service (SMTP)
+    participant DB as MariaDB
+
+    Usuario ->> API: POST /api/auth/resend-verification (email)
+    API ->> RateLimiter: isAllowed(email)?
+    RateLimiter ->> Redis: INCR & EXPIRE key
+    Redis -->> RateLimiter: contador actual
+    alt Límite excedido (más de 3 por hora)
+        RateLimiter -->> API: TooManyRequestsException
+        API -->> Usuario: 429 Too Many Requests
+    else Permitido
+        API ->> AuthService: resendVerification(email)
+        AuthService ->> UserRepo: findByEmail(email)
+        UserRepo ->> DB: SELECT user
+        alt Usuario ya verificado
+            AuthService -->> API: AccountAlreadyVerifiedException
+            API -->> Usuario: 400 Bad Request
+        else Usuario no verificado
+            AuthService ->> AuthService: generar nuevo token
+            AuthService ->> UserRepo: save(user con nuevo token)
+            UserRepo ->> DB: UPDATE user
+            AuthService ->> Email: enviar correo de verificación
+            Email -->> Usuario: Correo con nuevo enlace
+            API -->> Usuario: 200 OK
+        end
     end
 ```
 
