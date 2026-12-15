@@ -1,36 +1,47 @@
-# 1. Introducción y Objetivos
+# 1. Introducción y objetivos
 
 ## Propósito
 
-CartFlow API es el backend de una tienda en línea. Expone una API REST que cubre autenticación de usuarios, gestión de productos, carrito de compras, procesamiento de pagos mediante Stripe y gestión de tickets de soporte. El alcance funcional está definido por 5 épicas y las historias de usuario HU-001 a HU-026 en [`epicas-y-hu.md`](../epicas-y-hu.md).
+CartFlow API es el backend REST de una tienda en línea, desarrollado con Java 21 y Spring Boot. Su propósito es proporcionar una base reutilizable para soluciones de comercio electrónico, inicialmente desarrollada como proyecto académico y de portafolio, con posibilidad de evolucionar hacia instalaciones comerciales.
 
-## Principales Partes Interesadas
+La arquitectura objetivo contempla una instalación independiente por comercio, reutilizando el mismo código base y externalizando la configuración específica de cada negocio. No se contempla inicialmente una plataforma multi-tenant. La aplicación se diseña para poder ejecutarse en una o varias instancias, sin exigir escalamiento horizontal desde el primer despliegue.
 
-| Parte Interesada | Rol | Expectativas |
-|------------------|-----|--------------|
-| Visitante | Usuario no autenticado | Explorar el catálogo y ver el detalle de productos sin crear cuenta |
-| Cliente (USER) | Usuario final autenticado | Registrarse, iniciar sesión, gestionar su carrito y pagar de forma segura |
-| Administrador (ADMIN) | Gestor del catálogo | Crear, editar, listar y desactivar productos; consultar pedidos |
-| Sistema (Backend) | Procesos internos | Recibir webhooks de Stripe, crear pedidos, actualizar stock y vaciar el carrito |
-| Stripe | Pasarela de pago externa | Procesar pagos y notificar el resultado vía webhook |
-| Servicio de Email | Sistema externo (Mailtrap/Gmail SMTP) | Enviar correos transaccionales de verificación de cuenta |
-| Desarrollador / Autor | Creador y mantenedor del proyecto | Demostrar habilidades técnicas avanzadas (Java, Spring Boot, Redis), mantener un código limpio y una arquitectura documentada que sirva como portafolio profesional. |
+## Alcance funcional
 
-## Principales Objetivos de Calidad
+La especificación de referencia es [Épicas e historias de usuario](../epicas-y-hu.md). El alcance se organiza en seis áreas:
 
-1. **Seguridad**: garantizar que solo usuarios autenticados y verificados accedan a las operaciones protegidas, y que los datos sensibles (contraseñas, tarjetas) no queden expuestos; los pagos se delegan a Stripe.
-2. **Mantenibilidad**: organización por features, convenciones de nombres y documentación arquitectónica que faciliten la evolución del backend.
-3. **Integridad de datos**: consistencia entre el stock de productos, el carrito y los pedidos tras una compra, evitando sobreventas.
-4. **Usabilidad**: permitir que un visitante explore el catálogo sin fricción y que el cliente complete la compra con retroalimentación clara ante errores.
+| Épica | Alcance |
+| --- | --- |
+| 1. Autenticación y Gestión de Usuarios | Registro, inicio de sesión, verificación y reenvío de correo. |
+| 2. Gestión del Catálogo de Productos | Categorías, productos, atributos, variantes, imágenes, inventario y catálogo público. |
+| 3. Gestión del Carrito de Compras | Carrito persistente, cantidades, disponibilidad y totales vigentes. |
+| 4. Gestión de Pedidos y Procesamiento de Pagos | Checkout con Wompi, reservas de inventario, transacciones, historial, conciliación y confirmación de compra. |
+| 5. Gestión de Tickets de Soporte | Tickets, conversaciones, asignación, reasignación y estados. |
+| 6. Gestión de Usuarios | Perfil, direcciones y administración de cuentas. |
 
-Estos objetivos guían las decisiones de diseño detalladas en las secciones siguientes. La definición de métricas concretas para estos objetivos está pendiente (ver [Requisitos de Calidad](10_requisitos_de_calidad.md)).
+El frontend no forma parte del alcance de este backend. Tampoco se incluyen inicialmente la gestión logística, los reembolsos automáticos, la facturación electrónica ni el soporte de múltiples monedas. La evolución comercial podrá requerir ampliar estos requisitos según las necesidades del negocio y las obligaciones aplicables.
 
-## Alcance Funcional (Épicas)
+## Partes interesadas
 
-| Épica | Descripción |
-|-------|-------------|
-| Épica 1: Autenticación y Gestión de Usuarios | Registro, login, perfil, verificación y reenvío de correo (HU-001..003, HU-017..018) |
-| Épica 2: Gestión de Productos | CRUD de productos, catálogo público y detalle (HU-004..008, HU-019) |
-| Épica 3: Gestión del Carrito de Compras | Agregar, actualizar, eliminar ítems y ver total (HU-009..012) |
-| Épica 4: Procesamiento de Pagos con Stripe | Iniciar pago, webhook, errores, historial de pedidos y correo de confirmación (HU-013..016, HU-020) |
-| Épica 5: Gestión de Tickets de Soporte | Creación, listado, conversación cliente/admin, asignación y estados de tickets (HU-021..026) |
+| Parte interesada | Expectativas |
+| --- | --- |
+| Visitante | Consultar el catálogo sin autenticarse y acceder al registro o inicio de sesión. |
+| Cliente (USER) | Gestionar su cuenta, direcciones, carrito, compras y soporte de forma segura. |
+| Administrador (ADMIN) | Gestionar cuentas, catálogo, inventario, pedidos, incidencias de pago y tickets. |
+| Propietario del comercio | Disponer de una solución configurable, confiable y adaptable al negocio. |
+| Desarrollador y mantenedor | Evolucionar el código con cambios controlados, pruebas reproducibles y documentación coherente. |
+| Responsable de operación | Desplegar, configurar, monitorizar y recuperar la instalación con procedimientos claros. |
+
+Los roles persistidos de la aplicación son `USER` y `ADMIN`; el visitante representa un actor no autenticado. El propietario del comercio y el responsable de operación son partes interesadas, no nuevos roles de autorización.
+
+## Objetivos de calidad
+
+| Prioridad | Objetivo | Motivación |
+| ---: | --- | --- |
+| 1 | Seguridad | Proteger cuentas, recursos, credenciales y operaciones económicas; no almacenar datos de tarjetas. |
+| 2 | Integridad de datos | Evitar sobreventas, cobros aplicados varias veces y modificaciones retroactivas de pedidos. |
+| 3 | Confiabilidad y recuperabilidad | Gestionar fallos de integraciones sin perder pedidos, reservas ni notificaciones. |
+| 4 | Mantenibilidad y reutilización | Facilitar la evolución del producto y las instalaciones por comercio sin duplicar innecesariamente el código. |
+| 5 | Escalabilidad y portabilidad | Permitir ampliar réplicas y cambiar de infraestructura sin rediseñar los módulos de negocio. |
+
+La API debe ofrecer además respuestas consistentes y comprensibles para sus consumidores. Los criterios verificables y los objetivos de rendimiento se desarrollan en [Requisitos de calidad](10_requisitos_de_calidad.md).

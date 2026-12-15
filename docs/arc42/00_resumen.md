@@ -1,39 +1,55 @@
-# Arquitectura de CartFlow API - Resumen de arc42
+# Arquitectura de CartFlow API — Resumen de arc42
 
-## Introducción
+## Propósito
 
-Esta documentación describe la arquitectura de **CartFlow API**, un backend REST para una tienda en línea construido con **Java 21** y **Spring Boot 4.1.1**, aplicando el modelo **arc42**. El modelo arc42 estructura la documentación arquitectónica en secciones clave, facilitando la comunicación de las decisiones de diseño, la estructura y los requisitos del sistema.
+CartFlow API es el backend REST de una tienda en línea desarrollado con Java 21 y Spring Boot. Surge como proyecto académico y de portafolio, con el objetivo de servir como base reutilizable para instalaciones comerciales independientes. Esta documentación utiliza arc42 para comunicar el diseño, sus decisiones, los escenarios de ejecución y las condiciones de calidad y operación.
 
-CartFlow API cubre autenticación de usuarios (con verificación de correo electrónico), catálogo de productos, carrito de compras y procesamiento de pagos mediante Stripe. Su arquitectura distingue tres roles de usuario: **Visitante** (no autenticado), **Cliente (USER)** y **Administrador (ADMIN)**.
+La arquitectura descrita es la **arquitectura objetivo**. Una decisión aceptada no implica que esté implementada o probada. El estado de desarrollo se gestiona en GitHub Projects; el código, las migraciones y las pruebas proporcionarán evidencia de la implementación efectiva.
 
-## Propósito de Esta Documentación
+## Alcance y enfoque arquitectónico
 
-A través de este documento se busca:
+La especificación funcional de referencia comprende seis épicas y 64 historias de usuario (53 Must y 11 Should): autenticación, catálogo, carrito, pedidos y pagos, soporte y gestión de usuarios. El visitante es un actor no autenticado; `USER` y `ADMIN` son los roles persistidos. El frontend y la ampliación a una plataforma multi-tenant quedan fuera del alcance inicial.
 
-- Documentar de forma estructurada la arquitectura real y planificada de CartFlow API.
-- Servir como referencia para el equipo de desarrollo y para la incorporación de nuevos colaboradores.
+| Aspecto | Diseño objetivo |
+| --- | --- |
+| Aplicación | Monolito modular stateless, paquetes por funcionalidad y capas internas; API REST con DTOs, validación y OpenAPI. |
+| Seguridad | Spring Security, BCrypt, JWT HMAC-SHA256 y validación de estado, rol y versión vigente de credenciales. |
+| Persistencia | MariaDB como fuente de verdad, Spring Data JPA, transacciones y Flyway; Hibernate con `ddl-auto=validate`. |
+| Protección contra abusos | Controles perimetrales y limitación configurable en la API. Redis es preferido en producción y para límites distribuidos; memoria local es una alternativa explícita para una instancia. Los límites estrictos de negocio se coordinan en MariaDB. |
+| Catálogo | Variantes con SKU, atributos, precios e inventario propios; imágenes en Cloudflare R2. |
+| Pagos | Wompi Web Checkout en COP, pedido y reserva antes del pago, verificación de transacciones, idempotencia y conciliación. |
+| Notificaciones | SMTP configurable y outbox persistente para pedidos y soporte, con procesamiento posterior al commit y reintentos. |
+| Despliegue | Empaquetado portable mediante Docker, una instancia comercial inicial y diseño preparado para réplicas; datos, secretos y configuración aislados por comercio. |
+| Calidad y operación | Pruebas unitarias, HTTP, integración con Testcontainers y concurrencia; observabilidad básica con Actuator, registros y métricas. |
+
+Los objetivos prioritarios son seguridad, integridad de datos, confiabilidad y recuperabilidad, mantenibilidad y reutilización, y escalabilidad y portabilidad.
 
 ## Contenidos
 
-1. [**Introducción y Objetivos**](01_introduccion_y_objetivos.md) - Propósito, partes interesadas y objetivos de calidad.
-2. [**Restricciones**](02_restricciones.md) - Restricciones externas e internas que moldean la arquitectura.
-3. [**Contexto y Alcance**](03_contexto_y_alcance.md) - Límites del sistema e interacciones con sistemas externos (Stripe, Email Service).
-4. [**Estrategia de Solución**](04_estrategia_de_solucion.md) - Estrategias centrales y decisiones de alto nivel.
-5. [**Vista de Componentes**](05_vista_de_componentes.md) - Bloques de construcción y su organización.
-6. [**Vista de Tiempo de Ejecución**](06_vista_de_tiempo_de_ejecucion.md) - Escenarios clave e interacciones entre componentes.
-7. [**Vista de Despliegue**](07_vista_de_despliegue.md) - Infraestructura y entornos (pendiente por definir).
-8. [**Conceptos Transversales**](08_conceptos_transversales.md) - Conceptos técnicos aplicables a todo el sistema.
-9. [**Decisiones Arquitectónicas**](09_decisiones_arquitectonicas.md) - Decisiones clave y sus motivaciones.
-10. [**Requisitos de Calidad**](10_requisitos_de_calidad.md) - Objetivos de calidad y escenarios.
-11. [**Riesgos y Deuda Técnica**](11_riesgos_y_deuda_tecnica.md) - Riesgos y deuda técnica identificados.
-12. [**Glosario**](12_glosario.md) - Definiciones de términos importantes.
+| Sección | Contenido |
+| --- | --- |
+| [01. Introducción y objetivos](01_introduccion_y_objetivos.md) | Propósito, alcance, partes interesadas y prioridades de calidad. |
+| [02. Restricciones](02_restricciones.md) | Límites de negocio, compromisos técnicos y condiciones operativas. |
+| [03. Contexto y alcance](03_contexto_y_alcance.md) | Actores, sistemas externos, interfaces y diagrama C4 de contexto. |
+| [04. Estrategia de solución](04_estrategia_de_solucion.md) | Estrategias de alto nivel y coordinación de operaciones críticas. |
+| [05. Vista de bloques de construcción](05_vista_de_componentes.md) | Contenedores, ocho componentes, dependencias y organización del código. |
+| [06. Vista de tiempo de ejecución](06_vista_de_tiempo_de_ejecucion.md) | Once escenarios clave y diagramas de secuencia. |
+| [07. Vista de despliegue](07_vista_de_despliegue.md) | Entornos, topologías inicial y escalada, alternativas de alojamiento y operación. |
+| [08. Conceptos transversales](08_conceptos_transversales.md) | Seguridad, datos, concurrencia, integraciones, observabilidad y pruebas; modelo entidad-relación. |
+| [09. Decisiones arquitectónicas](09_decisiones_arquitectonicas.md) | Diecisiete ADR, alternativas, consecuencias y decisiones abiertas. |
+| [10. Requisitos de calidad](10_requisitos_de_calidad.md) | Escenarios verificables, indicadores y estrategia de verificación. |
+| [11. Riesgos y deuda técnica](11_riesgos_y_deuda_tecnica.md) | Riesgos de diseño y operación, mitigaciones, hallazgos por revalidar y condiciones de salida a producción. |
+| [12. Glosario](12_glosario.md) | Vocabulario técnico y del dominio. |
 
-## Recursos
+## Recursos y mantenimiento
 
-- **Diagramas C4**: diagramas de contexto, contenedores y componentes en [`docs/diagrams/`](../diagrams).
-- **Épicas e Historias de Usuario**: [`docs/epicas-y-hu.md`](../epicas-y-hu.md).
-- **Esquema de base de datos**: [`database/init.sql`](../../database/init.sql).
+- [Épicas e historias de usuario](../epicas-y-hu.md): referencia funcional; el seguimiento del desarrollo permanece en GitHub Projects.
+- [Diagramas C4](../diagrams): archivos editables Draw.io y exportaciones SVG de contexto, contenedores y componentes.
+- [Esquema SQL de referencia](../../database/init.sql): modelo relacional de partida. Las migraciones Flyway serán la fuente de evolución del esquema una vez establecida la línea base.
+- El modelo entidad-relación se conserva en Mermaid en la sección 8.4; podrá sustituirse por un diagrama Draw.io si mejora la claridad y se mantiene sincronizado con el SQL.
 
-## Sobre arc42
+Cuando cambie un requisito o una decisión arquitectónica, se revisarán las vistas, conceptos, escenarios de calidad y riesgos afectados. No se duplicará el seguimiento de tareas en esta documentación.
 
-arc42 es una plantilla estandarizada para la documentación de arquitecturas de software. Desarrollada por arquitectos de software para una documentación práctica y estructurada, arc42 es ampliamente utilizada en sistemas complejos. Esta documentación adapta sus 12 secciones al caso de CartFlow API.
+## Decisiones pendientes
+
+El proveedor de alojamiento, dimensionamiento, SMTP productivo, objetivos de rendimiento y recuperación, y requisitos de cada comercio se determinarán antes de su despliegue comercial. Kubernetes es una alternativa, no una exigencia. El esquema de referencia incorpora `token_version`, el bloqueo administrativo y el historial de verificación (22 tablas). La preparación de la línea base Flyway y la implementación y pruebas de autenticación, la recuperación del checkout, la limpieza de objetos y los parámetros de reintento y limitación se concretarán según las secciones 8, 9 y 11. No se presupone que estas decisiones estén implementadas ni que el sistema esté listo para producción.

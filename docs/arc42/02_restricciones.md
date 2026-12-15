@@ -1,27 +1,38 @@
 # 2. Restricciones
 
-## Descripción General
+## Restricciones de alcance y negocio
 
-Esta sección describe las restricciones que afectan el diseño y desarrollo de la arquitectura de CartFlow API. Las restricciones incluyen factores externos, como el stack tecnológico exigido y los sistemas de terceros, así como factores internos derivados de las convenciones y del estado actual del proyecto.
+- CartFlow se limita al backend REST y al alcance funcional definido en [Épicas e historias de usuario](../epicas-y-hu.md).
+- Cada instalación corresponde inicialmente a un comercio, con datos y configuración aislados. No se requiere una arquitectura multi-tenant.
+- Las operaciones económicas del alcance inicial se expresan en COP. El checkout utiliza Wompi Colombia; los datos de tarjetas se procesan fuera de CartFlow.
+- El frontend consume la API mediante un contrato HTTP/JSON; su tecnología y despliegue son independientes del backend.
 
-## Restricciones Externas
+## Restricciones y compromisos técnicos adoptados
 
-- **Stack tecnológico**: el backend debe construirse con **Java 21** y **Spring Boot 4.1.1**. Se usan los nombres de starter de Boot 4 (`spring-boot-starter-webmvc`, `spring-boot-starter-webmvc-test`) y no se migran a los nombres `-web`.
-- **Base de datos relacional**: solo se admite **MariaDB** (driver `org.mariadb.jdbc.Driver`, dialecto `MariaDBDialect`). No hay soporte multi-motor ni bases NoSQL para la persistencia principal.
-- **Almacenamiento en memoria (Redis)**: se requiere **Redis** como almacén en memoria (In-Memory Data Store) para manejar estados efímeros, específicamente para el **Rate Limiting (límite de peticiones)** y protección contra ataques de fuerza bruta, evitando bloquear cuentas en la base de datos principal.
-- **Pasarela de pago**: el procesamiento de pagos se delega por completo a **Stripe**. No se manejan datos sensibles de tarjetas en el servidor.
-- **Correo transaccional**: el envío de correos (verificación de cuenta) se delega a un servicio SMTP externo (**Mailtrap / Gmail**).
-- **Autenticación**: el estándar es **JWT** firmado con HMAC-SHA256 mediante la librería **JJWT** (0.12.6).
-- **Alcance académico**: el proyecto se limita a las 5 épicas y las HU-001..HU-026 definidas en [`epicas-y-hu.md`](../epicas-y-hu.md).
+Estas elecciones forman parte del marco técnico del proyecto; no constituyen exigencias de un proveedor externo. Su justificación se registra en [Decisiones arquitectónicas](09_decisiones_arquitectonicas.md).
 
-## Restricciones Internas
+| Aspecto | Restricción o compromiso |
+| --- | --- |
+| Plataforma | Java 21 y Spring Boot; las versiones concretas se gestionan en `pom.xml`. |
+| Persistencia | MariaDB como fuente de verdad de los datos de negocio, mediante Spring Data JPA y JDBC. |
+| Esquema | Migraciones versionadas con Flyway como objetivo; Hibernate valida los mapeos mediante `ddl-auto=validate`, sin modificar automáticamente el esquema. |
+| Seguridad | API stateless, Spring Security, JWT firmado con HMAC-SHA256 y contraseñas con BCrypt. Las decisiones de autorización usan el estado vigente de la cuenta. |
+| Organización | Monolito modular con paquetes por funcionalidad y capas internas; convenciones de nombres coherentes con el código existente. |
+| Archivos | Imágenes del catálogo en Cloudflare R2; MariaDB conserva metadatos y asociaciones. |
+| Correo | Proveedor SMTP externo configurable; no se impone un proveedor de producción. |
+| Protección contra abusos | Rate Limiting en la aplicación y, en despliegues públicos, controles perimetrales. Redis es el proveedor preferido para límites distribuidos; se permite un proveedor local en instalaciones compatibles con sus limitaciones. |
+| Configuración | Parámetros y secretos externos al código y a las imágenes de contenedor. Configuración específica por entorno e instalación. |
 
-- **Doble almacenamiento (MariaDB + Redis)**: la persistencia de datos de negocio (usuarios, productos, pedidos) vive en MariaDB; el esquema de referencia es [`database/init.sql`](../../database/init.sql). Los datos de control de tráfico y expiración (rate limits) viven en Redis.
-- **Infraestructura local**: el entorno de desarrollo requiere levantar **Redis vía Docker** (definido en `docker-compose.yml`). La aplicación debe poder conectarse a este contenedor.
-- **Gestión del esquema**: `spring.jpa.hibernate.ddl-auto=update`, por lo que Hibernate altera el esquema automáticamente. Las entidades deben mantenerse alineadas con `init.sql`. Aún no se usan migraciones versionadas (Flyway/Liquibase).
-- **Arquitectura stateless**: no se usan sesiones de servidor; `SessionCreationPolicy.STATELESS`.
-- **Convenciones de código**: paquetes por feature en `com.cartflow.backend.<feature>`; repositorios con prefijo `I`; entidades con sufijo `Entity`. Lombok está habilitado en el compilador.
-- **Configuración y secretos**: la configuración sensible (`DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `jwt.key`, `jwt.expiration`, `REDIS_HOST`, `REDIS_PORT`) proviene de `backend/.env`, cargado con `me.paulschwarz:springboot4-dotenv`. El archivo `.env` está ignorado por git y nunca debe commitearse.
-- **Semántica de la expiración JWT**: `jwt.expiration` se suma a `currentTimeMillis()` como **milisegundos**, pese al nombre de la variable `expiracionMinutos` (`JwtService.java:24,38`). Una hora equivale a `3600000`.
+## Restricciones operativas
 
-Estas restricciones definen el marco dentro del cual se toman todas las decisiones arquitectónicas de CartFlow API.
+- El entorno público requiere HTTPS. MariaDB y Redis, cuando se utilice, no deben exponerse directamente a Internet.
+- Los procesos de negocio y sus datos persistentes no dependen de la memoria local de una instancia. Los límites locales de tráfico son una excepción explícita y no pueden garantizar límites globales entre réplicas.
+- Las operaciones críticas deben coordinarse entre instancias mediante mecanismos compartidos; los límites estrictos de negocio se conservan en MariaDB.
+- Las credenciales de Wompi, almacenamiento, correo y firma JWT deben aislarse entre instalaciones y entornos; las réplicas de una misma instalación comparten la configuración necesaria.
+- Los entornos de pruebas no deben operar sobre datos ni credenciales de producción.
+
+## Decisiones aún abiertas
+
+El proveedor de alojamiento, dimensionamiento, proveedor SMTP de producción y objetivos operativos cuantitativos se seleccionarán según las necesidades del comercio. La arquitectura no exige Kubernetes ni una PaaS específica. La política detallada ante indisponibilidad del limitador y los límites de seguridad no fijados por las HU se concretarán en los conceptos transversales.
+
+La adopción de Flyway implica revisar la base existente antes de establecer la línea base de migraciones. Esta sección expresa el diseño objetivo, no afirma que la migración ya se haya realizado.

@@ -1,57 +1,45 @@
-# 3. Contexto y Alcance
+# 3. Contexto y alcance
 
-## Descripción General
+## Contexto de negocio
 
-Esta sección define los límites de CartFlow API, identificando sus socios de comunicación externos e interfaces. Distingue entre el contexto de negocio (interacciones específicas del dominio) y el contexto técnico (protocolos, canales y formatos de comunicación).
+CartFlow API delimita las responsabilidades del backend de comercio electrónico y sus interacciones con actores y sistemas externos.
 
-## Contexto de Negocio
+| Actor o sistema externo | Interacción con CartFlow |
+| --- | --- |
+| Visitante | Consulta el catálogo público y accede al registro o inicio de sesión. |
+| Cliente (USER) | Gestiona perfil, direcciones, carrito, pedidos, pagos y tickets propios. Completa el pago en el checkout alojado por Wompi. |
+| Administrador (ADMIN) | Gestiona usuarios, catálogo, inventario, pedidos, conciliación y soporte. |
+| Wompi | Procesa pagos electrónicos mediante Web Checkout, permite consultar transacciones y notifica eventos de pago. |
+| Cloudflare R2 | Almacena los objetos correspondientes a las imágenes del catálogo. |
+| Servicio de correo | Entrega correos de verificación, confirmación de compra y soporte. |
 
-CartFlow API interactúa con actores humanos y sistemas externos, cada uno cumpliendo un rol:
-
-- **Visitante**: explora el catálogo público de productos y consulta el detalle sin autenticarse.
-- **Cliente (USER)**: se registra, verifica su cuenta, inicia sesión, gestiona su carrito y paga.
-- **Administrador (ADMIN)**: gestiona el catálogo de productos y consulta los pedidos de la plataforma.
-- **Stripe**: pasarela externa que procesa el pago y notifica el resultado mediante webhooks.
-- **Servicio de Email**: sistema externo (Mailtrap en desarrollo / Gmail SMTP en producción) que entrega los correos de verificación de cuenta.
-
-### Diagrama de Contexto (C4 - Nivel 1)
-
-Vista detallada de los actores y sistemas externos que rodean a CartFlow API. Las flechas indican el protocolo de comunicación (`HTTPS` para APIs web, `SMTP` para correo).
+### Diagrama de contexto (C4 — nivel 1)
 
 <div align="center">
     <img src="../diagrams/DiagramaContexto.svg" alt="Diagrama de contexto C4 de CartFlow API" width="800"/>
 </div>
 
-> Fuente editable: [`docs/diagrams/DiagramaContexto.drawio`](../diagrams/DiagramaContexto.drawio).
+> Fuente editable: [DiagramaContexto.drawio](../diagrams/DiagramaContexto.drawio).
 
-## Contexto Técnico
+## Contexto técnico
 
-Los canales, protocolos y formatos de comunicación entre CartFlow API y sus contrapartes técnicas (internas y externas) son:
+| Contraparte | Canal y formato | Protección |
+| --- | --- | --- |
+| Consumidores de la API | HTTPS / REST / JSON | JWT Bearer en recursos protegidos; autorización por rol y propiedad. |
+| Wompi Web Checkout | HTTPS / parámetros de checkout | Firma de integridad generada por el backend; sin exponer secretos al cliente. |
+| API de Wompi | HTTPS / REST / JSON | Credenciales y verificación según la operación y el ambiente. |
+| Webhooks de Wompi | HTTPS / JSON | Validación de checksum del evento y comprobación de la transacción mediante la API de Wompi. |
+| Cloudflare R2 | HTTPS / API compatible con S3 | Credenciales de acceso con permisos limitados; el acceso de lectura se configura según la estrategia de publicación de imágenes. |
+| Servicio de correo | SMTP / TLS | Autenticación según el proveedor. |
+| MariaDB (contenedor interno) | JDBC / SQL | Credenciales de base de datos; acceso restringido a la infraestructura autorizada. |
+| Redis (contenedor interno configurable) | TCP / RESP | Conexión privada y autenticación/TLS según el entorno. |
 
-| Contraparte | Canal | Protocolo / Formato | Autenticación |
-| :--- | :--- | :--- | :--- |
-| **Visitante, Cliente, Admin** | HTTP(S) | JSON REST | JWT (`Authorization: Bearer <token>`) en endpoints protegidos |
-| **MariaDB** | JDBC | SQL | Usuario/contraseña configurados en `application.properties` |
-| **Redis** | TCP | RESP (REdis Serialization Protocol) | Sin autenticación (solo red local) / Password en producción |
-| **Stripe** | HTTPS | REST JSON | API Key secreta en variables de entorno |
-| **Email Service** | SMTP | SMTP sobre TLS | Usuario/contraseña (Mailtrap en desarrollo, Gmail App Password en producción) |
+### Límites de responsabilidad
 
-### Detalles por canal
+- **CartFlow** mantiene el estado de negocio, valida la disponibilidad, reserva inventario y crea el pedido pendiente antes de iniciar el pago. Genera los parámetros firmados del checkout y determina el resultado económico a partir de evidencia verificable de Wompi.
+- **Wompi** procesa el pago. El retorno del navegador no es una confirmación de pago; los eventos y consultas de transacciones se verifican antes de actualizar el pedido.
+- **Cloudflare R2** conserva los objetos de imagen; sus metadatos, orden y asociaciones con productos y variantes pertenecen a MariaDB. Las credenciales de escritura permanecen en el backend.
+- **Servicio de correo** realiza la entrega; las notificaciones persistentes de pedidos y soporte, su estado y reintentos pertenecen a CartFlow.
+- **MariaDB** conserva el estado durable del negocio. **Redis**, cuando está habilitado, comparte contadores temporales de protección contra abusos; no contiene el estado autoritativo del carrito, inventario o pedidos.
 
-- **API HTTP/JSON**: los actores consumen la API REST sobre HTTP(S). La autenticación viaja como `Authorization: Bearer <JWT>`. Los endpoints públicos (catálogo, detalle de producto) no requieren autenticación.
-- **Persistencia JDBC**: la API lee y escribe en MariaDB a través del driver JDBC vía Spring Data JPA.
-- **Almacenamiento en memoria (Redis)**: la API se conecta a Redis para gestionar estados efímeros (principalmente Rate Limiting de peticiones) mediante comandos atómicos. Los datos expiran automáticamente (TTL).
-- **Pasarela de pago HTTPS**: la API crea sesiones de pago con Stripe (`POST /v1/checkout/sessions`) y recibe webhooks de confirmación (`POST /api/payments/webhook`) por HTTPS.
-- **SMTP**: la API envía correos transaccionales (verificación de cuenta, reenvío de verificación) al servicio de email mediante SMTP sobre TLS.
-
-## Motivación
-
-Comprender el contexto de negocio y técnico asegura que todas las dependencias externas estén gestionadas y que las interacciones de CartFlow API con otros sistemas sean claras. La documentación adecuada de estas interfaces es crítica para evitar malentendidos en la integración con Stripe, el servicio de correo y el manejo de estados en Redis.
-
----
-
-## Notas de diseño
-
-- **El Diagrama de Contenedores (C4 - Nivel 2)** se documenta en la [Sección 5: Vista de Bloques de Construcción](./05_vista_de_componentes.md), donde se descompone la estructura interna del sistema.
-- **El Diagrama de Componentes (C4 - Nivel 3)** también se documenta en la Sección 5.
-- La vista de despliegue (entornos, infraestructura) se documentará en la [Sección 7](./07_vista_de_despliegue.md) cuando el proyecto sea desplegado.
+Las aplicaciones cliente y el procesamiento de tarjetas se encuentran fuera del límite del backend. Las vistas internas de contenedores y componentes se documentan en [Vista de bloques de construcción](05_vista_de_componentes.md); los entornos y la infraestructura se detallan en [Vista de despliegue](07_vista_de_despliegue.md).
