@@ -27,3 +27,6 @@ replay_pid*
 .env
 .env.*
 !.env.example
+
+# Archivos temporales de Draw.io
+*.drawio.bkp
