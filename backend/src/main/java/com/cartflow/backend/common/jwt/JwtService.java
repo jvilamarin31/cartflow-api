@@ -1,6 +1,6 @@
 package com.cartflow.backend.common.jwt;
 
-import com.cartflow.backend.user.entity.UserEntity;
+import com.cartflow.backend.user.entity.User;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
@@ -28,7 +28,7 @@ public class JwtService {
         return Keys.hmacShaKeyFor(keyBytes);
     }
 
-    public String getToken(UserEntity user) {
+    public String getToken(User user) {
         Map<String, Object> claims = new HashMap<>();
         claims.put("email", user.getEmail());
         return Jwts.builder()
@@ -49,7 +49,7 @@ public class JwtService {
         return claims.get(claimName);
     }
 
-    public boolean isTokenValid(String token, UserEntity user) {
+    public boolean isTokenValid(String token, User user) {
         final String usuarioId = getUserIdFromToken(token);
         return (usuarioId.equals(user.getId().toString()) && !isTokenExpired(token));
     }

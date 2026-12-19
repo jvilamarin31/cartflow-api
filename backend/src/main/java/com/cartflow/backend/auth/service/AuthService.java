@@ -7,9 +7,9 @@ import com.cartflow.backend.auth.dtos.responses.RegisterResponse;
 import com.cartflow.backend.auth.exceptions.*;
 import com.cartflow.backend.common.jwt.JwtService;
 import com.cartflow.backend.common.notification.EmailService;
-import com.cartflow.backend.user.entity.UserEntity;
+import com.cartflow.backend.user.entity.User;
 import com.cartflow.backend.user.enums.Role;
-import com.cartflow.backend.user.repository.IUserRepository;
+import com.cartflow.backend.user.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -26,13 +26,13 @@ public class AuthService {
     private long expirationHours;
     private static final int TOKEN_BYTES = 32;
 
-    private final IUserRepository userRepository;
+    private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final EmailService emailService;
     private final SecureRandom secureRandom = new SecureRandom();
 
-    public AuthService(IUserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService, EmailService emailService) {
+    public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService, EmailService emailService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -40,7 +40,7 @@ public class AuthService {
     }
 
     public RegisterResponse register(RegisterRequest request) {
-        Optional<UserEntity> userByEmail = userRepository.findByEmail(request.email());
+        Optional<User> userByEmail = userRepository.findByEmail(request.email());
         if (userByEmail.isPresent()) {
             throw new EmailAlreadyExistsException(request.email());
         }
@@ -48,7 +48,7 @@ public class AuthService {
         String verificationToken = generateVerificationToken();
         LocalDateTime expiresAt = LocalDateTime.now().plusHours(expirationHours);
 
-        UserEntity user = UserEntity.builder()
+        User user = User.builder()
                 .email(request.email())
                 .password(passwordEncoder.encode(request.password()))
                 .name(request.name())
@@ -58,7 +58,7 @@ public class AuthService {
                 .verificationTokenExpiresAt(expiresAt)
                 .build();
 
-        UserEntity savedUser = userRepository.save(user);
+        User savedUser = userRepository.save(user);
         emailService.sendVerificationEmail(savedUser, verificationToken);
         return new RegisterResponse(savedUser.getId(),savedUser.getEmail(),savedUser.getRole());
     }
@@ -70,12 +70,12 @@ public class AuthService {
     }
 
     public void verifyEmail(String token) {
-        Optional<UserEntity> userByToken = userRepository.findByVerificationToken(token);
+        Optional<User> userByToken = userRepository.findByVerificationToken(token);
         if (userByToken.isEmpty()) {
             throw new InvalidVerificationTokenException();
         }
 
-        UserEntity userExist = userByToken.get();
+        User userExist = userByToken.get();
         if (userExist.getVerificationTokenExpiresAt().isBefore(LocalDateTime.now())) {
             throw new ExpiredVerificationTokenException();
         }
@@ -87,12 +87,12 @@ public class AuthService {
     }
 
     public LoginResponse login(LoginRequest request) {
-        Optional<UserEntity> userByEmail = userRepository.findByEmail(request.email());
+        Optional<User> userByEmail = userRepository.findByEmail(request.email());
         if (userByEmail.isEmpty()) {
             throw new InvalidCredentialsException();
         }
 
-        UserEntity userExist = userByEmail.get();
+        User userExist = userByEmail.get();
         if (!passwordEncoder.matches(request.password(), userExist.getPassword())) {
             throw new InvalidCredentialsException();
         }

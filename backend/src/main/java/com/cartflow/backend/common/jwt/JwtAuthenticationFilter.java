@@ -1,7 +1,7 @@
 package com.cartflow.backend.common.jwt;
 
-import com.cartflow.backend.user.entity.UserEntity;
-import com.cartflow.backend.user.repository.IUserRepository;
+import com.cartflow.backend.user.entity.User;
+import com.cartflow.backend.user.repository.UserRepository;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,9 +27,9 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     );
 
     private final JwtService jwtService;
-    private final IUserRepository userRepository;
+    private final UserRepository userRepository;
 
-    public JwtAuthenticationFilter(JwtService jwtService, IUserRepository userRepository) {
+    public JwtAuthenticationFilter(JwtService jwtService, UserRepository userRepository) {
         this.jwtService = jwtService;
         this.userRepository = userRepository;
     }
@@ -58,10 +58,10 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         if (userId != null && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-            Optional<UserEntity> user = userRepository.findById(userId);
+            Optional<User> user = userRepository.findById(userId);
 
             if (user.isPresent()) {
-                UserEntity userExists = user.get();
+                User userExists = user.get();
 
                 if (jwtService.isTokenValid(token, userExists)) {
 

@@ -1,7 +1,7 @@
 package com.cartflow.backend.common.notification;
 
 import com.cartflow.backend.common.exceptions.EmailSendException;
-import com.cartflow.backend.user.entity.UserEntity;
+import com.cartflow.backend.user.entity.User;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
@@ -27,7 +27,7 @@ public class EmailService {
         this.mailSender = mailSender;
     }
 
-    public void sendVerificationEmail(UserEntity user, String token) {
+    public void sendVerificationEmail(User user, String token) {
         String verificationLink = verificationBaseUrl + "?token=" + token;
         String subject = "Verifica tu cuenta de CartFlow";
         String body = buildVerificationEmailBody(user.getName(), verificationLink, expirationHours);
