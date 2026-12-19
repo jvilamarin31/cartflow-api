@@ -5,9 +5,12 @@ import com.cartflow.backend.user.entity.User;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
+import org.springframework.web.util.HtmlUtils;
+import org.springframework.web.util.UriComponentsBuilder;
 
 @Service
 public class EmailService {
@@ -28,9 +31,10 @@ public class EmailService {
     }
 
     public void sendVerificationEmail(User user, String token) {
-        String verificationLink = verificationBaseUrl + "?token=" + token;
+        String verificationLink = UriComponentsBuilder.fromUriString(verificationBaseUrl)
+                .queryParam("token", token).build().toUriString();
         String subject = "Verifica tu cuenta de CartFlow";
-        String body = buildVerificationEmailBody(user.getName(), verificationLink, expirationHours);
+        String body = buildVerificationEmailBody(HtmlUtils.htmlEscape(user.getName()), HtmlUtils.htmlEscape(verificationLink), expirationHours);
         sendHtmlEmail(user.getEmail(), subject, body);
     }
 
@@ -45,8 +49,8 @@ public class EmailService {
             helper.setText(htmlBody, true);
 
             mailSender.send(message);
-        } catch (MessagingException e) {
-            throw new EmailSendException("Error al enviar el correo a " + to, e);
+        } catch (MessagingException | MailException e) {
+            throw new EmailSendException("No fue posible enviar el correo de verificación. Solicita un nuevo enlace.", e);
         }
     }
 

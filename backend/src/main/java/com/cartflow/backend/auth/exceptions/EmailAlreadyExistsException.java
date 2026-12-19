@@ -5,6 +5,6 @@ import org.springframework.http.HttpStatus;
 
 public class EmailAlreadyExistsException extends CartflowException {
     public EmailAlreadyExistsException(String email) {
-        super("El email " + email + " ya etá registrado", HttpStatus.CONFLICT);
+        super("El email " + email + " ya está registrado", HttpStatus.CONFLICT);
     }
 }

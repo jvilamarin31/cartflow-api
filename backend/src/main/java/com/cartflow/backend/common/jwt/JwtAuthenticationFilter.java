@@ -63,7 +63,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (user.isPresent()) {
                 User userExists = user.get();
 
-                if (jwtService.isTokenValid(token, userExists)) {
+                if (userExists.isActive() && userExists.isEmailVerified() && jwtService.isTokenValid(token, userExists)) {
 
                     UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(
                             userExists,

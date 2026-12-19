@@ -1,8 +1,9 @@
 package com.cartflow.backend.auth.dtos.requests;
 
+import com.cartflow.backend.common.validation.BcryptPasswordLength;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 public record LoginRequest(
@@ -10,8 +11,8 @@ public record LoginRequest(
         @Email(message = "El email debe ser válido")
         @Size(max = 100, message = "El email no puede tener más de 100 caracteres")
         String email,
-        @NotBlank(message = "La contraseña es obligatoria")
-        @Size(max = 72, message = "La contraseña no puede tener más de 72 caracteres")
+        @NotNull(message = "La contraseña es obligatoria")
+        @Size(min = 1, message = "La contraseña es obligatoria")
+        @BcryptPasswordLength
         String password
-) {
-}
+) {}
